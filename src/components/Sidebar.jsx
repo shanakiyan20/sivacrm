@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FormInput, Users, PlusCircle, Sparkles, LayoutDashboard, Building2, Plus, Check, X, ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenants, activeTenant, onSwitchTenant, onCreateTenant }) {
   const [showTenantModal, setShowTenantModal] = useState(false);
@@ -90,6 +91,7 @@ export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenan
           </select>
         </div>
 
+
         {/* Navigation Menu */}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '1.25rem' }}>
           <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', padding: '0 0.6rem 0.3rem 0.6rem', letterSpacing: '0.05em' }}>
@@ -131,9 +133,9 @@ export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenan
 
       {/* Quick Action & Status Footer */}
       <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
-        <button className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginBottom: '0.85rem' }} onClick={onNewFormClick}>
+        <Button className="w-full flex gap-2 mb-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2.5 shadow-sm" onClick={onNewFormClick}>
           <PlusCircle size={17} /> Create Webform
-        </button>
+        </Button>
 
         <div style={{ padding: '0.65rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
           <ShieldCheck size={18} color="#10b981" />
