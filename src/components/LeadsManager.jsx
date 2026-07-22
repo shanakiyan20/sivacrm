@@ -103,7 +103,25 @@ export default function LeadsManager({ leads, onUpdateLead, onDeleteLead, webfor
             const totalStageValue = stageLeads.reduce((sum, l) => sum + (l.value || 0), 0);
 
             return (
-              <div key={stage} className="bg-slate-50 border border-slate-200/60 rounded-xl p-3 flex flex-col min-h-[480px]">
+              <div 
+                key={stage} 
+                className="bg-slate-50 border border-slate-200/60 rounded-xl p-3 flex flex-col min-h-[480px] transition-colors"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.style.background = '#eef2ff';
+                }}
+                onDragLeave={(e) => {
+                  e.currentTarget.style.background = '#f8fafc';
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.style.background = '#f8fafc';
+                  const leadId = e.dataTransfer.getData("text/plain");
+                  if (leadId) {
+                    handleStageChange(leadId, stage);
+                  }
+                }}
+              >
                 
                 {/* Stage Header */}
                 <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
@@ -124,26 +142,36 @@ export default function LeadsManager({ leads, onUpdateLead, onDeleteLead, webfor
                     </div>
                   ) : (
                     stageLeads.map(lead => (
-                      <Card 
-                        key={lead.id} 
-                        className="hover:shadow-md transition-all cursor-pointer border-slate-200/80 bg-white"
+                      <div
+                        key={lead.id}
+                        draggable="true"
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", lead.id);
+                          e.currentTarget.style.opacity = '0.5';
+                        }}
+                        onDragEnd={(e) => {
+                          e.currentTarget.style.opacity = '1';
+                        }}
                         onClick={() => setSelectedLead(lead)}
+                        className="cursor-pointer transition-all duration-150 active:scale-[0.98]"
                       >
-                        <CardContent className="p-4 space-y-2">
-                          <div className="font-bold text-sm text-slate-800 line-clamp-1">{lead.name}</div>
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Building size={12} className="text-sky-600" /> 
-                            <span className="truncate">{lead.company || 'Individual Lead'}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Form: <span className="font-semibold text-slate-700">{lead.formTitle || lead.formId}</span>
-                          </div>
-                          <div className="flex justify-between items-center pt-2 border-t border-slate-100 text-[11px]">
-                            <span className="font-bold text-emerald-600">${(lead.value || 0).toLocaleString()}</span>
-                            <span className="text-slate-400">{new Date(lead.createdAt).toLocaleDateString()}</span>
-                          </div>
-                        </CardContent>
-                      </Card>
+                        <Card className="hover:shadow-md transition-all border-slate-200 bg-white">
+                          <CardContent className="p-4 space-y-2">
+                            <div className="font-bold text-sm text-slate-800 line-clamp-1">{lead.name}</div>
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Building size={12} className="text-sky-600" /> 
+                              <span className="truncate">{lead.company || 'Individual Lead'}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Form: <span className="font-semibold text-slate-700">{lead.formTitle || lead.formId}</span>
+                            </div>
+                            <div className="flex justify-between items-center pt-2 border-t border-slate-100 text-[11px]">
+                              <span className="font-bold text-emerald-600">${(lead.value || 0).toLocaleString()}</span>
+                              <span className="text-slate-400">{new Date(lead.createdAt).toLocaleDateString()}</span>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
                     ))
                   )}
                 </div>
