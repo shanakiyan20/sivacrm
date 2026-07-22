@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Code, Copy, Check, ExternalLink, X, Monitor, Share2 } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 export default function EmbedModal({ form, onClose }) {
   const [copiedScript, setCopiedScript] = useState(false);
@@ -27,84 +29,78 @@ export default function EmbedModal({ form, onClose }) {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0, left: 0, right: 0, bottom: 0,
-      background: 'rgba(15, 23, 42, 0.4)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 100,
-      padding: '1rem'
-    }}>
-      <div className="glass-panel animate-fade-in" style={{ width: '100%', maxWidth: '640px', padding: '2rem', background: '#ffffff', borderRadius: '16px', boxShadow: '0 20px 40px rgba(0,0,0,0.12)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <Card className="w-full max-w-2xl bg-white shadow-xl animate-fade-in border-slate-200">
+        
+        <CardHeader className="flex flex-row justify-between items-center border-b pb-4">
           <div>
-            <h3 style={{ fontSize: '1.35rem', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Code size={20} color="#4f46e5" /> Embed & Share Webform
-            </h3>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Form: {form.title}</p>
+            <CardTitle className="text-lg font-bold flex items-center gap-2 text-slate-900">
+              <Code size={20} className="text-indigo-600" /> Embed & Share Webform
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">Form: {form.title}</p>
           </div>
-          <button className="btn-icon" onClick={onClose}><X size={18} /></button>
-        </div>
+          <Button variant="ghost" size="icon" onClick={onClose}><X size={18} /></Button>
+        </CardHeader>
 
-        {/* Option 1: JavaScript Embed */}
-        <div style={{ marginBottom: '1.25rem', background: '#f8fafc', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-            <span style={{ fontWeight: '700', fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Monitor size={16} color="#0284c7" /> JavaScript Auto Embed Snippet
-            </span>
-            <button className="btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }} onClick={() => copyToClipboard(scriptSnippet, 'script')}>
-              {copiedScript ? <><Check size={14} color="#10b981" /> Copied!</> : <><Copy size={14} /> Copy Script</>}
-            </button>
-          </div>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>
-            Paste this snippet onto WordPress, Wix, Webflow, or any HTML site.
-          </p>
-          <pre style={{ background: '#0f172a', padding: '0.75rem', borderRadius: '8px', fontSize: '0.8rem', color: '#38bdf8', overflowX: 'auto' }}>
-            <code>{scriptSnippet}</code>
-          </pre>
-        </div>
-
-        {/* Option 2: Iframe Embed */}
-        <div style={{ marginBottom: '1.25rem', background: '#f8fafc', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-            <span style={{ fontWeight: '700', fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Code size={16} color="#f59e0b" /> HTML Iframe Snippet
-            </span>
-            <button className="btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }} onClick={() => copyToClipboard(iframeSnippet, 'iframe')}>
-              {copiedIframe ? <><Check size={14} color="#10b981" /> Copied!</> : <><Copy size={14} /> Copy Iframe</>}
-            </button>
-          </div>
-          <pre style={{ background: '#0f172a', padding: '0.75rem', borderRadius: '8px', fontSize: '0.8rem', color: '#fbbf24', overflowX: 'auto' }}>
-            <code>{iframeSnippet}</code>
-          </pre>
-        </div>
-
-        {/* Option 3: Direct Hosted Link */}
-        <div style={{ marginBottom: '1.5rem', background: '#f8fafc', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-            <span style={{ fontWeight: '700', fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Share2 size={16} color="#10b981" /> Direct Shareable Link
-            </span>
-            <div style={{ display: 'flex', gap: '0.4rem' }}>
-              <a href={publicUrl} target="_blank" rel="noreferrer" className="btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', textDecoration: 'none' }}>
-                <ExternalLink size={14} /> Open
-              </a>
-              <button className="btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }} onClick={() => copyToClipboard(publicUrl, 'url')}>
-                {copiedUrl ? <><Check size={14} color="#10b981" /> Copied!</> : <><Copy size={14} /> Copy Link</>}
-              </button>
+        <CardContent className="p-6 space-y-5">
+          {/* Option 1: JS Embed */}
+          <div className="bg-slate-50 border border-slate-200/60 p-4 rounded-xl space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                <Monitor size={16} className="text-sky-600" /> JavaScript Auto Embed Snippet
+              </span>
+              <Button size="sm" variant="outline" className="h-8" onClick={() => copyToClipboard(scriptSnippet, 'script')}>
+                {copiedScript ? <><Check size={14} className="text-emerald-500 mr-1" /> Copied!</> : <><Copy size={14} className="mr-1" /> Copy Script</>}
+              </Button>
             </div>
+            <p className="text-xs text-slate-500">
+              Paste this single-line script on WordPress, Wix, Webflow, or any HTML website.
+            </p>
+            <pre className="bg-slate-900 p-3 rounded-lg text-xs text-sky-400 overflow-x-auto">
+              <code>{scriptSnippet}</code>
+            </pre>
           </div>
-          <input type="text" className="form-input" readOnly value={publicUrl} style={{ fontSize: '0.82rem', background: '#fff' }} />
+
+          {/* Option 2: Iframe Embed */}
+          <div className="bg-slate-50 border border-slate-200/60 p-4 rounded-xl space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                <Code size={16} className="text-amber-500" /> HTML Iframe Snippet
+              </span>
+              <Button size="sm" variant="outline" className="h-8" onClick={() => copyToClipboard(iframeSnippet, 'iframe')}>
+                {copiedIframe ? <><Check size={14} className="text-emerald-500 mr-1" /> Copied!</> : <><Copy size={14} className="mr-1" /> Copy Iframe</>}
+              </Button>
+            </div>
+            <pre className="bg-slate-900 p-3 rounded-lg text-xs text-amber-400 overflow-x-auto">
+              <code>{iframeSnippet}</code>
+            </pre>
+          </div>
+
+          {/* Option 3: Direct Link */}
+          <div className="bg-slate-50 border border-slate-200/60 p-4 rounded-xl space-y-2.5">
+            <div className="flex justify-between items-center">
+              <span className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+                <Share2 size={16} className="text-emerald-600" /> Direct Shareable Link
+              </span>
+              <div className="flex gap-2">
+                <a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-white border rounded-lg hover:bg-slate-50 text-slate-700 shadow-sm transition-all text-decoration-none h-8">
+                  <ExternalLink size={13} /> Open
+                </a>
+                <Button size="sm" variant="outline" className="h-8" onClick={() => copyToClipboard(publicUrl, 'url')}>
+                  {copiedUrl ? <><Check size={14} className="text-emerald-500 mr-1" /> Copied!</> : <><Copy size={14} className="mr-1" /> Copy Link</>}
+                </Button>
+              </div>
+            </div>
+            <input type="text" className="form-input text-xs bg-white" readOnly value={publicUrl} />
+          </div>
+
+        </CardContent>
+
+        <div className="flex justify-end p-4 border-t gap-2 bg-slate-50 rounded-b-lg">
+          <Button onClick={onClose}>Done</Button>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button className="btn-primary" onClick={onClose}>Done</button>
-        </div>
-
-      </div>
+      </Card>
     </div>
   );
 }
