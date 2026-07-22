@@ -5,9 +5,17 @@ import WebformBuilder from './components/WebformBuilder';
 import LeadsManager from './components/LeadsManager';
 import PublicFormTester from './components/PublicFormTester';
 import EmbedModal from './components/EmbedModal';
+import Login from './components/Login';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  
+  // Auth Session State
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem('sivacrm_user');
+    return saved ? JSON.parse(saved) : null;
+  });
+
   const [tenants, setTenants] = useState([]);
   const [activeTenant, setActiveTenant] = useState(null);
   
@@ -17,10 +25,21 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [embedFormModal, setEmbedFormModal] = useState(null);
 
-  // Fetch registered tenants list
+  // Auth helper headers for API isolation
+  const getAuthHeaders = () => {
+    if (!currentUser) return {};
+    return {
+      'X-User-Role': currentUser.role,
+      'X-User-Tenant-Id': currentUser.tenantId || '',
+      'X-Tenant-Id': activeTenant?.id || currentUser.tenantId || 'tenant_acme'
+    };
+  };
+
+  // Fetch registered tenants (Superadmin ONLY)
   const fetchTenants = async () => {
+    if (!currentUser || currentUser.role !== 'superadmin') return;
     try {
-      const res = await fetch('/api/tenants');
+      const res = await fetch('/api/tenants', { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success && data.tenants.length > 0) {
         setTenants(data.tenants);
@@ -34,10 +53,10 @@ export default function App() {
   };
 
   // Fetch tenant-isolated CRM data
-  const fetchTenantData = async (tenantId) => {
-    if (!tenantId) return;
+  const fetchTenantData = async () => {
+    if (!currentUser) return;
     try {
-      const headers = { 'X-Tenant-Id': tenantId };
+      const headers = getAuthHeaders();
       const [formsRes, leadsRes, statsRes] = await Promise.all([
         fetch('/api/webforms', { headers }),
         fetch('/api/leads', { headers }),
@@ -68,18 +87,41 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetchTenants();
-  }, []);
+    if (currentUser) {
+      if (currentUser.role === 'superadmin') {
+        fetchTenants();
+      } else {
+        // If tenant user, lock active tenant to their assigned tenantId
+        setActiveTenant({ id: currentUser.tenantId, name: 'My Org' });
+      }
+    }
+  }, [currentUser]);
 
   useEffect(() => {
-    if (activeTenant) {
-      fetchTenantData(activeTenant.id);
-      const interval = setInterval(() => fetchTenantData(activeTenant.id), 8000);
+    if (currentUser && activeTenant) {
+      fetchTenantData();
+      const interval = setInterval(fetchTenantData, 8000);
       return () => clearInterval(interval);
     }
-  }, [activeTenant]);
+  }, [currentUser, activeTenant]);
+
+  const handleLoginSuccess = (user) => {
+    localStorage.setItem('sivacrm_user', JSON.stringify(user));
+    setCurrentUser(user);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('sivacrm_user');
+    setCurrentUser(null);
+    setActiveTenant(null);
+    setWebforms([]);
+    setLeads([]);
+    setStats(null);
+    setActiveTab('dashboard');
+  };
 
   const handleSwitchTenant = (tenantId) => {
+    if (currentUser?.role !== 'superadmin') return;
     const t = tenants.find(item => item.id === tenantId);
     if (t) {
       setActiveTenant(t);
@@ -87,10 +129,14 @@ export default function App() {
   };
 
   const handleCreateTenant = async (name) => {
+    if (currentUser?.role !== 'superadmin') return;
     try {
       const res = await fetch('/api/tenants', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({ name })
       });
       const data = await res.json();
@@ -104,7 +150,7 @@ export default function App() {
   };
 
   const handleSaveForm = async (updatedForm) => {
-    if (!activeTenant) return;
+    if (!currentUser) return;
     try {
       const isExisting = webforms.some(f => f.id === updatedForm.id);
       const url = isExisting ? `/api/webforms/${updatedForm.id}` : '/api/webforms';
@@ -114,13 +160,13 @@ export default function App() {
         method,
         headers: { 
           'Content-Type': 'application/json',
-          'X-Tenant-Id': activeTenant.id
+          ...getAuthHeaders()
         },
         body: JSON.stringify(updatedForm)
       });
       const data = await res.json();
       if (data.success) {
-        fetchTenantData(activeTenant.id);
+        fetchTenantData();
         setSelectedForm(data.webform);
       }
     } catch (err) {
@@ -129,22 +175,22 @@ export default function App() {
   };
 
   const handleCreateNewForm = async () => {
-    if (!activeTenant) return;
+    if (!currentUser) return;
     try {
       const res = await fetch('/api/webforms', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'X-Tenant-Id': activeTenant.id
+          ...getAuthHeaders()
         },
         body: JSON.stringify({
-          title: `${activeTenant.name} Lead Form #${webforms.length + 1}`,
-          description: 'Customize this form to capture inbound website leads.'
+          title: `Inbound Webform #${webforms.length + 1}`,
+          description: 'Customize this form to capture website leads.'
         })
       });
       const data = await res.json();
       if (data.success) {
-        fetchTenantData(activeTenant.id);
+        fetchTenantData();
         setSelectedForm(data.webform);
         setActiveTab('forms');
       }
@@ -154,19 +200,19 @@ export default function App() {
   };
 
   const handleUpdateLead = async (leadId, props) => {
-    if (!activeTenant) return;
+    if (!currentUser) return;
     try {
       const res = await fetch(`/api/leads/${leadId}`, {
         method: 'PATCH',
         headers: { 
           'Content-Type': 'application/json',
-          'X-Tenant-Id': activeTenant.id
+          ...getAuthHeaders()
         },
         body: JSON.stringify(props)
       });
       const data = await res.json();
       if (data.success) {
-        fetchTenantData(activeTenant.id);
+        fetchTenantData();
       }
     } catch (err) {
       console.error('Failed to update lead:', err);
@@ -174,24 +220,29 @@ export default function App() {
   };
 
   const handleDeleteLead = async (leadId) => {
-    if (!activeTenant) return;
+    if (!currentUser) return;
     try {
       const res = await fetch(`/api/leads/${leadId}`, {
         method: 'DELETE',
-        headers: { 'X-Tenant-Id': activeTenant.id }
+        headers: getAuthHeaders()
       });
       const data = await res.json();
       if (data.success) {
-        fetchTenantData(activeTenant.id);
+        fetchTenantData();
       }
     } catch (err) {
       console.error('Failed to delete lead:', err);
     }
   };
 
+  // Render Login page if user session is not found
+  if (!currentUser) {
+    return <Login onLoginSuccess={handleLoginSuccess} />;
+  }
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-light)' }}>
-      {/* Sidebar with Multi-Tenant Switcher */}
+      {/* Sidebar with Session & switcher configuration */}
       <Sidebar 
         activeTab={activeTab} 
         setActiveTab={setActiveTab} 
@@ -200,9 +251,11 @@ export default function App() {
         activeTenant={activeTenant}
         onSwitchTenant={handleSwitchTenant}
         onCreateTenant={handleCreateTenant}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
 
-      {/* Main Tenant Content */}
+      {/* Main Tenant Scoped Dashboard */}
       <main style={{ flexGrow: 1, minWidth: 0, overflowY: 'auto' }}>
         {activeTab === 'dashboard' && (
           <AnalyticsDashboard 
@@ -226,10 +279,10 @@ export default function App() {
           ) : (
             <div style={{ padding: '4rem', textAlign: 'center' }}>
               <h3 style={{ fontSize: '1.2rem', fontWeight: '700', marginBottom: '0.5rem', color: '#0f172a' }}>
-                No Webforms for {activeTenant?.name}
+                No Webforms Found
               </h3>
               <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-                Create a webform for this tenant organization to start capturing leads.
+                Create a webform to start capturing leads for this organization.
               </p>
               <button className="btn-primary" onClick={handleCreateNewForm}>+ Create First Webform</button>
             </div>
@@ -248,7 +301,7 @@ export default function App() {
         {activeTab === 'tester' && (
           <PublicFormTester 
             webforms={webforms} 
-            onLeadSubmitted={() => activeTenant && fetchTenantData(activeTenant.id)}
+            onLeadSubmitted={fetchTenantData}
             setActiveTab={setActiveTab}
           />
         )}

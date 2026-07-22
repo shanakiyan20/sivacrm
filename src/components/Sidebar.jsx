@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { FormInput, Users, PlusCircle, Sparkles, LayoutDashboard, Building2, Plus, Check, X, ShieldCheck } from 'lucide-react';
+import { FormInput, Users, PlusCircle, Sparkles, LayoutDashboard, Building2, X, ShieldCheck, LogOut, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenants, activeTenant, onSwitchTenant, onCreateTenant }) {
+export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenants, activeTenant, onSwitchTenant, onCreateTenant, currentUser, onLogout }) {
   const [showTenantModal, setShowTenantModal] = useState(false);
   const [newTenantName, setNewTenantName] = useState('');
 
@@ -20,6 +20,8 @@ export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenan
     setNewTenantName('');
     setShowTenantModal(false);
   };
+
+  const isSuperadmin = currentUser?.role === 'superadmin';
 
   return (
     <aside style={{
@@ -60,37 +62,53 @@ export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenan
               Siva<span style={{ color: '#4f46e5' }}>CRM</span>
             </h1>
             <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Multi-Tenant Suite
+              {isSuperadmin ? 'Superadmin Suite' : 'Tenant Account'}
             </p>
           </div>
         </div>
 
-        {/* Multi-Tenant Switcher Widget */}
-        <div style={{ marginTop: '1.25rem', padding: '0.75rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid var(--border-color)' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.4rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Active Tenant Org</span>
-            <Building2 size={13} color="#4f46e5" />
+        {/* Current User Session Widget */}
+        <div style={{ marginTop: '1rem', padding: '0.65rem 0.75rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyCenter: 'center', color: '#64748b' }}>
+            <User size={15} style={{ margin: '0 auto' }} />
           </div>
-          
-          <select 
-            className="form-input" 
-            style={{ fontSize: '0.85rem', padding: '0.45rem 0.65rem', background: '#ffffff', fontWeight: '600' }}
-            value={activeTenant?.id || ''}
-            onChange={(e) => {
-              if (e.target.value === 'NEW_TENANT') {
-                setShowTenantModal(true);
-              } else {
-                onSwitchTenant(e.target.value);
-              }
-            }}
-          >
-            {(tenants || []).map(t => (
-              <option key={t.id} value={t.id}>{t.name} ({t.slug})</option>
-            ))}
-            <option value="NEW_TENANT">+ Create New Tenant...</option>
-          </select>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: '700', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {currentUser?.name || 'Loading user...'}
+            </div>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'capitalize' }}>
+              Role: {currentUser?.role}
+            </div>
+          </div>
         </div>
 
+        {/* Multi-Tenant Switcher Widget (Superadmin ONLY) */}
+        {isSuperadmin && (
+          <div style={{ marginTop: '1rem', padding: '0.75rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid var(--border-color)' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.4rem', display: 'flex', justifyBetween: 'space-between', alignItems: 'center' }}>
+              <span>Global Org Switcher</span>
+              <Building2 size={13} color="#4f46e5" />
+            </div>
+            
+            <select 
+              className="form-input" 
+              style={{ fontSize: '0.85rem', padding: '0.45rem 0.65rem', background: '#ffffff', fontWeight: '600' }}
+              value={activeTenant?.id || ''}
+              onChange={(e) => {
+                if (e.target.value === 'NEW_TENANT') {
+                  setShowTenantModal(true);
+                } else {
+                  onSwitchTenant(e.target.value);
+                }
+              }}
+            >
+              {(tenants || []).map(t => (
+                <option key={t.id} value={t.id}>{t.name} ({t.slug})</option>
+              ))}
+              <option value="NEW_TENANT">+ Create New Tenant...</option>
+            </select>
+          </div>
+        )}
 
         {/* Navigation Menu */}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '1.25rem' }}>
@@ -133,17 +151,13 @@ export default function Sidebar({ activeTab, setActiveTab, onNewFormClick, tenan
 
       {/* Quick Action & Status Footer */}
       <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
-        <Button className="w-full flex gap-2 mb-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2.5 shadow-sm" onClick={onNewFormClick}>
+        <Button className="w-full flex gap-2 mb-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2.5 shadow-sm" onClick={onNewFormClick}>
           <PlusCircle size={17} /> Create Webform
         </Button>
 
-        <div style={{ padding: '0.65rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <ShieldCheck size={18} color="#10b981" />
-          <div style={{ fontSize: '0.72rem' }}>
-            <div style={{ fontWeight: '700', color: '#0f172a' }}>Multi-Tenant Security</div>
-            <div style={{ color: 'var(--text-muted)' }}>Tenant Isolated API</div>
-          </div>
-        </div>
+        <Button variant="outline" className="w-full flex gap-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700 border-slate-200 shadow-sm" onClick={onLogout}>
+          <LogOut size={16} /> Logout
+        </Button>
       </div>
 
       {/* CREATE NEW TENANT MODAL */}

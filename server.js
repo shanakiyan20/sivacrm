@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Id', 'X-User-Role', 'X-User-Tenant-Id']
 }));
 
 app.use(express.json());
@@ -22,23 +22,62 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'dist')));
 
-// Helper to extract active tenant ID from request header or query parameter
-const getTenantId = (req) => {
-  return req.get('X-Tenant-Id') || req.query.tenantId || 'tenant_acme';
+// Helper to determine tenant context based on User Role and Tenant scope
+const getTenantContext = (req) => {
+  const userRole = req.get('X-User-Role');
+  const userTenantId = req.get('X-User-Tenant-Id');
+  const requestTenantId = req.get('X-Tenant-Id') || req.query.tenantId;
+
+  // Enforce Tenant Role Scoping (Ignore requested tenant switching if not superadmin)
+  if (userRole === 'tenant') {
+    return userTenantId || 'tenant_acme';
+  }
+
+  // Superadmin is allowed to switch contexts
+  return requestTenantId || 'tenant_acme';
 };
 
 // -------------------------------------------------------------
-// TENANTS MANAGEMENT API
+// AUTHENTICATION ENDPOINT
 // -------------------------------------------------------------
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body;
+  const db = getDb();
 
-// List all registered tenants
+  const user = db.users.find(u => u.username === username && u.password === password);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Invalid username or password' });
+  }
+
+  res.json({
+    success: true,
+    user: {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      role: user.role,
+      tenantId: user.tenantId
+    }
+  });
+});
+
+// -------------------------------------------------------------
+// TENANTS API
+// -------------------------------------------------------------
 app.get('/api/tenants', (req, res) => {
+  const userRole = req.get('X-User-Role');
+  if (userRole !== 'superadmin') {
+    return res.status(403).json({ success: false, message: 'Forbidden: Superadmin access required' });
+  }
   const db = getDb();
   res.json({ success: true, tenants: db.tenants || [] });
 });
 
-// Create new tenant organization
 app.post('/api/tenants', (req, res) => {
+  const userRole = req.get('X-User-Role');
+  if (userRole !== 'superadmin') {
+    return res.status(403).json({ success: false, message: 'Forbidden: Superadmin access required' });
+  }
   const db = getDb();
   const { name, slug } = req.body;
   
@@ -49,7 +88,7 @@ app.post('/api/tenants', (req, res) => {
   const tenantSlug = slug || name.toLowerCase().replace(/[^a-z0-9]/g, '_');
   const existing = db.tenants.find(t => t.slug === tenantSlug);
   if (existing) {
-    return res.status(400).json({ success: false, message: 'Tenant with this slug already exists' });
+    return res.status(400).json({ success: false, message: 'Tenant already exists' });
   }
 
   const newTenant = {
@@ -67,28 +106,27 @@ app.post('/api/tenants', (req, res) => {
 });
 
 // -------------------------------------------------------------
-// WEBFORM API (TENANT ISOLATED)
+// WEBFORM API (TENANT ISOLATED & ENFORCED)
 // -------------------------------------------------------------
-
 app.get('/api/webforms', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   const forms = db.webforms.filter(f => f.tenantId === tenantId);
   res.json({ success: true, webforms: forms, tenantId });
 });
 
 app.get('/api/webforms/:id', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   const form = db.webforms.find(f => f.id === req.params.id && f.tenantId === tenantId);
   if (!form) {
-    return res.status(404).json({ success: false, message: 'Webform not found for tenant' });
+    return res.status(404).json({ success: false, message: 'Webform not found for active scope' });
   }
   res.json({ success: true, webform: form });
 });
 
 app.post('/api/webforms', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   const { title, description, fields, style, settings } = req.body;
   
@@ -126,7 +164,7 @@ app.post('/api/webforms', (req, res) => {
 });
 
 app.put('/api/webforms/:id', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   const index = db.webforms.findIndex(f => f.id === req.params.id && f.tenantId === tenantId);
   if (index === -1) {
@@ -145,7 +183,7 @@ app.put('/api/webforms/:id', (req, res) => {
 });
 
 app.delete('/api/webforms/:id', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   db.webforms = db.webforms.filter(f => !(f.id === req.params.id && f.tenantId === tenantId));
   saveDb(db);
@@ -155,7 +193,6 @@ app.delete('/api/webforms/:id', (req, res) => {
 // -------------------------------------------------------------
 // PUBLIC LEAD CAPTURE ENDPOINTS
 // -------------------------------------------------------------
-
 app.get('/api/public/v1/form/:formId', (req, res) => {
   const db = getDb();
   const form = db.webforms.find(f => f.id === req.params.formId);
@@ -202,7 +239,7 @@ app.post('/api/public/v1/capture/:formId', (req, res) => {
 
   const newLead = {
     id: `lead_${Date.now()}`,
-    tenantId: form.tenantId, // Auto scoped to parent form's tenant
+    tenantId: form.tenantId,
     formId: form.id,
     formTitle: form.title,
     name: name,
@@ -225,8 +262,6 @@ app.post('/api/public/v1/capture/:formId', (req, res) => {
   form.stats.submissions = (form.stats.submissions || 0) + 1;
   saveDb(db);
 
-  console.log(`[SivaCRM Lead Captured] Tenant: ${form.tenantId} | Form: "${form.title}" | Lead: ${name} (${email})`);
-
   res.status(201).json({
     success: true,
     message: form.settings.successMessage || 'Submitted successfully!',
@@ -236,11 +271,10 @@ app.post('/api/public/v1/capture/:formId', (req, res) => {
 });
 
 // -------------------------------------------------------------
-// LEADS PIPELINE API (TENANT ISOLATED)
+// LEADS PIPELINE API (TENANT ISOLATED & ENFORCED)
 // -------------------------------------------------------------
-
 app.get('/api/leads', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   let leads = db.leads.filter(l => l.tenantId === tenantId);
 
@@ -261,11 +295,11 @@ app.get('/api/leads', (req, res) => {
 });
 
 app.patch('/api/leads/:id', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   const lead = db.leads.find(l => l.id === req.params.id && l.tenantId === tenantId);
   if (!lead) {
-    return res.status(404).json({ success: false, message: 'Lead not found for tenant' });
+    return res.status(404).json({ success: false, message: 'Lead not found' });
   }
 
   Object.assign(lead, req.body);
@@ -274,7 +308,7 @@ app.patch('/api/leads/:id', (req, res) => {
 });
 
 app.delete('/api/leads/:id', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   db.leads = db.leads.filter(l => !(l.id === req.params.id && l.tenantId === tenantId));
   saveDb(db);
@@ -282,11 +316,10 @@ app.delete('/api/leads/:id', (req, res) => {
 });
 
 // -------------------------------------------------------------
-// ANALYTICS API (TENANT ISOLATED)
+// ANALYTICS API (TENANT ISOLATED & ENFORCED)
 // -------------------------------------------------------------
-
 app.get('/api/analytics', (req, res) => {
-  const tenantId = getTenantId(req);
+  const tenantId = getTenantContext(req);
   const db = getDb();
   
   const tenantForms = db.webforms.filter(f => f.tenantId === tenantId);
@@ -325,7 +358,7 @@ app.get('/api/analytics', (req, res) => {
 
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'), (err) => {
-    if (err) res.status(200).send('SivaCRM API Running.');
+    if (err) res.status(200).send('SivaCRM Multi-Tenant API Running.');
   });
 });
 

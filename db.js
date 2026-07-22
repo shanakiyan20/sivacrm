@@ -13,6 +13,11 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 
 const initialData = {
+  users: [
+    { id: "usr_super", username: "admin", password: "admin123", name: "System Administrator", role: "superadmin", tenantId: null },
+    { id: "usr_acme", username: "acme", password: "acme123", name: "Acme Sales Manager", role: "tenant", tenantId: "tenant_acme" },
+    { id: "usr_apex", username: "apex", password: "apex123", name: "Apex Rep", role: "tenant", tenantId: "tenant_apex" }
+  ],
   tenants: [
     {
       id: "tenant_acme",
@@ -146,34 +151,21 @@ export function getDb() {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
     let data = JSON.parse(raw);
     
-    // Auto migration to multi-tenant structure if needed
     let updated = false;
+    if (!data.users || data.users.length === 0) {
+      data.users = initialData.users;
+      updated = true;
+    }
     if (!data.tenants || data.tenants.length === 0) {
       data.tenants = initialData.tenants;
       updated = true;
-    }
-    if (data.webforms) {
-      data.webforms.forEach((f, idx) => {
-        if (!f.tenantId) {
-          f.tenantId = idx % 2 === 0 ? "tenant_acme" : "tenant_apex";
-          updated = true;
-        }
-      });
-    }
-    if (data.leads) {
-      data.leads.forEach((l, idx) => {
-        if (!l.tenantId) {
-          l.tenantId = idx % 2 === 0 ? "tenant_acme" : "tenant_apex";
-          updated = true;
-        }
-      });
     }
     if (updated) {
       saveDb(data);
     }
     return data;
   } catch (err) {
-    console.error("Error reading database, resetting:", err);
+    console.error("Error reading database:", err);
     fs.writeFileSync(DB_FILE, JSON.stringify(initialData, null, 2), 'utf-8');
     return initialData;
   }
